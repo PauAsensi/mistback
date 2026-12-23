@@ -49,9 +49,9 @@ const tactil = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-point
 if (!document.createElement('canvas').getContext('webgl2')) falla('Este navegador no tiene activados los gráficos 3D (WebGL 2). Prueba con Chrome, Edge o Firefox actualizados y con la aceleración por hardware activada.');
 else if (tactil) falla('Mistback necesita teclado y ratón, o un mando. Ábrelo en un ordenador.');
 else {
-  const s = document.createElement('script'); s.src = 'Build/b9ac7f940993c2741a5481f860818e62.loader.js'; s.onerror = () => falla('No se ha podido descargar el juego. Revisa la conexión y recarga la página.');
+  const s = document.createElement('script'); s.src = 'Build/e9adda6bf6fd59c409ab22797c2af801.loader.js'; s.onerror = () => falla('No se ha podido descargar el juego. Revisa la conexión y recarga la página.');
   s.onload = () => createUnityInstance(lienzo, {
-    arguments: [], dataUrl: 'Build/bb840d13e628f9e1f9dc37d92b92eadc.data.unityweb', frameworkUrl: 'Build/741f661cf4ba4836ae6dbc72ad5374e0.framework.js.unityweb', codeUrl: 'Build/e5ab8b0286a5cefff2d016d5bef21065.wasm.unityweb', streamingAssetsUrl: 'StreamingAssets', companyName: "PauGames", productName: "Mistback", productVersion: "0.1.0",
+    arguments: [], dataUrl: 'Build/4f9c9236918472fe8fe8a72ffd46fdd9.data.unityweb', frameworkUrl: 'Build/741f661cf4ba4836ae6dbc72ad5374e0.framework.js.unityweb', codeUrl: 'Build/bba4ff58162bd0edc1aa800df1b7494c.wasm.unityweb', streamingAssetsUrl: 'StreamingAssets', companyName: "PauGames", productName: "Mistback", productVersion: "0.1.0",
     autoSyncPersistentDataPath: true, matchWebGLToCanvasSize: true, devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.25), webglContextAttributes: { powerPreference: 'high-performance', alpha: false, antialias: false }, errorHandler: m => { console.error('[juego] ' + m); if (!juego) falla(String(m)); return true; }, showBanner: (m, t) => { if (t === 'error') falla('El navegador ha dado un error: ' + m); else console.log(m); }
   }, p => { $('b').style.width = Math.max(2, p * 90) + '%'; if (p >= .9) $('t').textContent = 'Preparando la isla…'; }).then(i => { juego = i; window.unityJuego = i; $('b').style.width = '95%'; }).catch(e => falla(String(e && e.message || e)));
   document.body.append(s);
