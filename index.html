@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mistback</title>
+<meta name="description" content="Mistback: supervivencia cooperativa sobre el lomo de un coloso dormido. Hasta cuatro jugadores, en el navegador.">
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0d18;overflow:hidden;color:#f7efe0;font:17px/1.5 system-ui,"Segoe UI",sans-serif}
+#lienzo{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;background:#0b0d18}
+#carga{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:24px;transition:opacity .7s;background:radial-gradient(120% 80% at 50% 105%,#f0a45c 0,#b0607a 26%,#4a3a6e 52%,#141630 78%,#0b0d18 100%)}
+#carga.fuera{opacity:0;pointer-events:none}#carga>div{width:min(620px,100%)}
+h1{font:800 clamp(52px,11vw,104px)/1 "Arial Narrow","Oswald",Impact,sans-serif;letter-spacing:.14em;margin:0 0 .1em .14em}
+p{margin:.5em 0}.barra{height:8px;border-radius:4px;background:#0b0d1880;margin:34px 0 12px;overflow:hidden}.barra i{display:block;height:100%;width:2%;background:#ffbe64;border-radius:4px;transition:width .25s}
+#nota{opacity:.85;font-size:15px}#fallo{display:none;background:#0b0d18d9;padding:16px 20px;border-radius:10px;border-left:4px solid #ff6b52;text-align:left;margin-top:22px}
+</style>
+</head>
+<body>
+<canvas id="lienzo" tabindex="-1"></canvas>
+<div id="carga"><div><h1>MISTBACK</h1><p>La isla está viva. Y está a punto de despertar.</p><div class="barra"><i id="b"></i></div><p id="t">Descargando el juego…</p><p id="nota">La primera vez tarda más. Después queda guardado en este navegador.</p><div id="fallo" role="alert"></div></div></div>
+<script src="red.js"></script>
+<script>
+// Con la pestaña oculta el navegador deja de pintar. Si eres el anfitrion, eso pararia la partida a todos:
+// un reloj aparte sigue moviendo el juego.
+(() => { const raf = window.requestAnimationFrame.bind(window), pend = new Map(); let n = 0; window.requestAnimationFrame = f => { const id = ++n; pend.set(id, f); raf(t => { if (pend.delete(id)) f(t); }); return id; }; window.cancelAnimationFrame = id => pend.delete(id);
+  try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }))); w.onmessage = () => { if (!document.hidden || !pend.size) return; const l = [...pend.values()]; pend.clear(); for (const f of l) f(performance.now()); }; } catch (e) { } })();
+// si el navegador no concede el ratón (por ejemplo, justo después de Esc) no pasa nada: se vuelve a pedir con el siguiente clic
+{ const o = Element.prototype.requestPointerLock; if (o) Element.prototype.requestPointerLock = function (...a) { try { const r = o.apply(this, a); if (r && r.catch) r.catch(() => { }); } catch (e) { } }; }
+const $ = i => document.getElementById(i), lienzo = $('lienzo'); let juego = null, quiere = false, pegado = '', subido = '';
+window.MistWeb = {
+  jugando: false, copia(s) { const v = () => { const a = document.createElement('textarea'); a.value = s; document.body.append(a); a.select(); try { document.execCommand('copy'); } catch (e) { } a.remove(); lienzo.focus(); }; navigator.clipboard ? navigator.clipboard.writeText(s).catch(v) : v(); },
+  pega() { if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(s => pegado = s, () => { }); }, pegado() { const s = pegado; pegado = ''; return s; },
+  baja(n, t, tipo) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: tipo || 'application/json' })); a.download = n; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); },
+  sube() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.mistback,.json'; i.onchange = async () => { const f = i.files[0]; if (f && f.size < 3e7) subido = await f.text(); }; i.click(); }, subido() { const s = subido; subido = ''; return s; },
+  raton(q) { quiere = q; if (q) for (const ms of [0, 350, 900, 1500]) setTimeout(() => { if (quiere && navigator.userActivation && navigator.userActivation.isActive) atrapa(); }, ms); else if (document.pointerLockElement) document.exitPointerLock(); },
+  dice(s) { const t = $('t'); if (t) t.textContent = s; }, listo() { const c = $('carga'); if (c) { c.classList.add('fuera'); setTimeout(() => c.remove(), 900); } lienzo.focus(); }
+};
+function atrapa() { if (document.pointerLockElement) return; lienzo.requestPointerLock(); }
+addEventListener('pointerdown', () => { lienzo.focus(); if (quiere) atrapa(); }, true);
+addEventListener('paste', e => { pegado = (e.clipboardData || { getData: () => '' }).getData('text'); });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('beforeunload', e => { if (window.MistWeb.jugando) { e.preventDefault(); e.returnValue = ''; } });
+const guarda = () => { if (juego) try { juego.SendMessage('Juego', 'WebGuarda'); } catch (e) { } }; document.addEventListener('visibilitychange', () => { if (document.hidden) guarda(); }); addEventListener('pagehide', guarda);
+// un enlace de invitacion abierto con el juego ya cargado
+addEventListener('hashchange', () => { if (/sala=/i.test(location.hash) && !window.MistWeb.jugando) location.reload(); });
+function falla(s) { if (!$('fallo')) { console.error(s); return; } $('fallo').style.display = 'block'; $('fallo').textContent = s; $('t').textContent = 'No se ha podido abrir el juego'; }
+const tactil = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-pointer:fine)').matches;
+if (!document.createElement('canvas').getContext('webgl2')) falla('Este navegador no tiene activados los gráficos 3D (WebGL 2). Prueba con Chrome, Edge o Firefox actualizados y con la aceleración por hardware activada.');
+else if (tactil) falla('Mistback necesita teclado y ratón, o un mando. Ábrelo en un ordenador.');
+else {
+  const s = document.createElement('script'); s.src = 'Build/ce45f7b3031f5e9027e6e95007c9ad3d.loader.js'; s.onerror = () => falla('No se ha podido descargar el juego. Revisa la conexión y recarga la página.');
+  s.onload = () => createUnityInstance(lienzo, {
+    arguments: [], dataUrl: 'Build/dcc62209b0f7ba40a4121bdd38a023db.data.unityweb', frameworkUrl: 'Build/741f661cf4ba4836ae6dbc72ad5374e0.framework.js.unityweb', codeUrl: 'Build/d03da3ee232316807957a0ca08408e76.wasm.unityweb', streamingAssetsUrl: 'StreamingAssets', companyName: "PauGames", productName: "Mistback", productVersion: "0.1.0",
+    autoSyncPersistentDataPath: true, matchWebGLToCanvasSize: true, devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.25), webglContextAttributes: { powerPreference: 'high-performance', alpha: false, antialias: false }, errorHandler: m => { console.error('[juego] ' + m); if (!juego) falla(String(m)); return true; }, showBanner: (m, t) => { if (t === 'error') falla('El navegador ha dado un error: ' + m); else console.log(m); }
+  }, p => { $('b').style.width = Math.max(2, p * 90) + '%'; if (p >= .9) $('t').textContent = 'Preparando la isla…'; }).then(i => { juego = i; window.unityJuego = i; $('b').style.width = '95%'; }).catch(e => falla(String(e && e.message || e)));
+  document.body.append(s);
+}
+</script>
+</body>
+</html>
