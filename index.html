@@ -26,7 +26,7 @@ p{margin:.5em 0}.barra{height:8px;border-radius:4px;background:#0b0d1880;margin:
 (() => { const raf = window.requestAnimationFrame.bind(window), pend = new Map(); let n = 0; window.requestAnimationFrame = f => { const id = ++n; pend.set(id, f); raf(t => { if (pend.delete(id)) f(t); }); return id; }; window.cancelAnimationFrame = id => pend.delete(id);
   try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }))); w.onmessage = () => { if (!document.hidden || !pend.size) return; const l = [...pend.values()]; pend.clear(); for (const f of l) f(performance.now()); }; } catch (e) { } })();
 // si el navegador no concede el ratón (por ejemplo, justo después de Esc) no pasa nada: se vuelve a pedir con el siguiente clic
-{ const o = Element.prototype.requestPointerLock; if (o) Element.prototype.requestPointerLock = function (...a) { try { const r = o.apply(this, a); if (r && r.catch) r.catch(() => { }); } catch (e) { } }; }
+{ const o = Element.prototype.requestPointerLock; let ult = -999; if (o) Element.prototype.requestPointerLock = function (...a) { /* el juego y la pagina lo piden casi a la vez, y Chrome anula las dos peticiones */ const t = performance.now(); if (document.pointerLockElement === this || t - ult < 250) return Promise.resolve(); ult = t; try { const r = o.apply(this, a); if (r && r.catch) r.catch(() => { }); } catch (e) { } }; }
 const $ = i => document.getElementById(i), lienzo = $('lienzo'); let juego = null, quiere = false, pegado = '', subido = '';
 window.MistWeb = {
   jugando: false, copia(s) { const v = () => { const a = document.createElement('textarea'); a.value = s; document.body.append(a); a.select(); try { document.execCommand('copy'); } catch (e) { } a.remove(); lienzo.focus(); }; navigator.clipboard ? navigator.clipboard.writeText(s).catch(v) : v(); },
@@ -49,9 +49,9 @@ const tactil = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-point
 if (!document.createElement('canvas').getContext('webgl2')) falla('Este navegador no tiene activados los gráficos 3D (WebGL 2). Prueba con Chrome, Edge o Firefox actualizados y con la aceleración por hardware activada.');
 else if (tactil) falla('Mistback necesita teclado y ratón, o un mando. Ábrelo en un ordenador.');
 else {
-  const s = document.createElement('script'); s.src = 'Build/ce45f7b3031f5e9027e6e95007c9ad3d.loader.js'; s.onerror = () => falla('No se ha podido descargar el juego. Revisa la conexión y recarga la página.');
+  const s = document.createElement('script'); s.src = 'Build/b9ac7f940993c2741a5481f860818e62.loader.js'; s.onerror = () => falla('No se ha podido descargar el juego. Revisa la conexión y recarga la página.');
   s.onload = () => createUnityInstance(lienzo, {
-    arguments: [], dataUrl: 'Build/dcc62209b0f7ba40a4121bdd38a023db.data.unityweb', frameworkUrl: 'Build/741f661cf4ba4836ae6dbc72ad5374e0.framework.js.unityweb', codeUrl: 'Build/d03da3ee232316807957a0ca08408e76.wasm.unityweb', streamingAssetsUrl: 'StreamingAssets', companyName: "PauGames", productName: "Mistback", productVersion: "0.1.0",
+    arguments: [], dataUrl: 'Build/bb840d13e628f9e1f9dc37d92b92eadc.data.unityweb', frameworkUrl: 'Build/741f661cf4ba4836ae6dbc72ad5374e0.framework.js.unityweb', codeUrl: 'Build/e5ab8b0286a5cefff2d016d5bef21065.wasm.unityweb', streamingAssetsUrl: 'StreamingAssets', companyName: "PauGames", productName: "Mistback", productVersion: "0.1.0",
     autoSyncPersistentDataPath: true, matchWebGLToCanvasSize: true, devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.25), webglContextAttributes: { powerPreference: 'high-performance', alpha: false, antialias: false }, errorHandler: m => { console.error('[juego] ' + m); if (!juego) falla(String(m)); return true; }, showBanner: (m, t) => { if (t === 'error') falla('El navegador ha dado un error: ' + m); else console.log(m); }
   }, p => { $('b').style.width = Math.max(2, p * 90) + '%'; if (p >= .9) $('t').textContent = 'Preparando la isla…'; }).then(i => { juego = i; window.unityJuego = i; $('b').style.width = '95%'; }).catch(e => falla(String(e && e.message || e)));
   document.body.append(s);
