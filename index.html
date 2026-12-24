@@ -27,16 +27,20 @@ p{margin:.5em 0}.barra{height:8px;border-radius:4px;background:#0b0d1880;margin:
   try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }))); w.onmessage = () => { if (!document.hidden || !pend.size) return; const l = [...pend.values()]; pend.clear(); for (const f of l) f(performance.now()); }; } catch (e) { } })();
 // si el navegador no concede el ratón (por ejemplo, justo después de Esc) no pasa nada: se vuelve a pedir con el siguiente clic
 { const o = Element.prototype.requestPointerLock; let ult = -999; if (o) Element.prototype.requestPointerLock = function (...a) { /* el juego y la pagina lo piden casi a la vez, y Chrome anula las dos peticiones */ const t = performance.now(); if (document.pointerLockElement === this || t - ult < 250) return Promise.resolve(); ult = t; try { const r = o.apply(this, a); if (r && r.catch) r.catch(() => { }); } catch (e) { } }; }
-const $ = i => document.getElementById(i), lienzo = $('lienzo'); let juego = null, quiere = false, pegado = '', subido = '';
+const $ = i => document.getElementById(i), lienzo = $('lienzo'); let juego = null, quiere = false, porEsc = false, pegado = '', subido = '';
 window.MistWeb = {
   jugando: false, copia(s) { const v = () => { const a = document.createElement('textarea'); a.value = s; document.body.append(a); a.select(); try { document.execCommand('copy'); } catch (e) { } a.remove(); lienzo.focus(); }; navigator.clipboard ? navigator.clipboard.writeText(s).catch(v) : v(); },
   pega() { if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(s => pegado = s, () => { }); }, pegado() { const s = pegado; pegado = ''; return s; },
   baja(n, t, tipo) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: tipo || 'application/json' })); a.download = n; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); },
   sube() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.mistback,.json'; i.onchange = async () => { const f = i.files[0]; if (f && f.size < 3e7) subido = await f.text(); }; i.click(); }, subido() { const s = subido; subido = ''; return s; },
-  raton(q) { quiere = q; if (q) for (const ms of [0, 350, 900, 1500]) setTimeout(() => { if (quiere && navigator.userActivation && navigator.userActivation.isActive) atrapa(); }, ms); else if (document.pointerLockElement) document.exitPointerLock(); },
+  raton(q) { quiere = q; if (q) for (const ms of [0, 350, 900, 1500]) setTimeout(() => { if (quiere && (!porEsc || navigator.userActivation && navigator.userActivation.isActive)) atrapa(); }, ms); else if (document.pointerLockElement) document.exitPointerLock(); },
   dice(s) { const t = $('t'); if (t) t.textContent = s; }, listo() { const c = $('carga'); if (c) { c.classList.add('fuera'); setTimeout(() => c.remove(), 900); } lienzo.focus(); }
 };
 function atrapa() { if (document.pointerLockElement) return; lienzo.requestPointerLock(); }
+// Si el raton se suelta sin que el juego lo pida es que se ha pulsado Esc: entonces el navegador exige un clic para devolverlo
+document.addEventListener('pointerlockchange', () => { porEsc = !document.pointerLockElement && quiere; });
+// En pantalla completa se puede pedir que Esc llegue al juego como una tecla normal
+document.addEventListener('fullscreenchange', () => { const k = navigator.keyboard; if (k && k.lock) { if (document.fullscreenElement) k.lock(['Escape']).catch(() => { }); else k.unlock(); } });
 addEventListener('pointerdown', () => { lienzo.focus(); if (quiere) atrapa(); }, true);
 addEventListener('paste', e => { pegado = (e.clipboardData || { getData: () => '' }).getData('text'); });
 addEventListener('contextmenu', e => e.preventDefault());
@@ -49,9 +53,9 @@ const tactil = matchMedia('(pointer:coarse)').matches && !matchMedia('(any-point
 if (!document.createElement('canvas').getContext('webgl2')) falla('Este navegador no tiene activados los gráficos 3D (WebGL 2). Prueba con Chrome, Edge o Firefox actualizados y con la aceleración por hardware activada.');
 else if (tactil) falla('Mistback necesita teclado y ratón, o un mando. Ábrelo en un ordenador.');
 else {
-  const s = document.createElement('script'); s.src = 'Build/e9adda6bf6fd59c409ab22797c2af801.loader.js'; s.onerror = () => falla('No se ha podido descargar el juego. Revisa la conexión y recarga la página.');
+  const s = document.createElement('script'); s.src = 'Build/61078aa498716a28f4a319ea0591a976.loader.js'; s.onerror = () => falla('No se ha podido descargar el juego. Revisa la conexión y recarga la página.');
   s.onload = () => createUnityInstance(lienzo, {
-    arguments: [], dataUrl: 'Build/4f9c9236918472fe8fe8a72ffd46fdd9.data.unityweb', frameworkUrl: 'Build/741f661cf4ba4836ae6dbc72ad5374e0.framework.js.unityweb', codeUrl: 'Build/bba4ff58162bd0edc1aa800df1b7494c.wasm.unityweb', streamingAssetsUrl: 'StreamingAssets', companyName: "PauGames", productName: "Mistback", productVersion: "0.1.0",
+    arguments: [], dataUrl: 'Build/9f1c074026337e09b43fbd255fe57603.data.unityweb', frameworkUrl: 'Build/f22ee3641e7c14d5476cbc9c24172b26.framework.js.unityweb', codeUrl: 'Build/afcb0496e1b4b88c44062a7aa5335dd1.wasm.unityweb', streamingAssetsUrl: 'StreamingAssets', companyName: "PauGames", productName: "Mistback", productVersion: "0.1.0",
     autoSyncPersistentDataPath: true, matchWebGLToCanvasSize: true, devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.25), webglContextAttributes: { powerPreference: 'high-performance', alpha: false, antialias: false }, errorHandler: m => { console.error('[juego] ' + m); if (!juego) falla(String(m)); return true; }, showBanner: (m, t) => { if (t === 'error') falla('El navegador ha dado un error: ' + m); else console.log(m); }
   }, p => { $('b').style.width = Math.max(2, p * 90) + '%'; if (p >= .9) $('t').textContent = 'Preparando la isla…'; }).then(i => { juego = i; window.unityJuego = i; $('b').style.width = '95%'; }).catch(e => falla(String(e && e.message || e)));
   document.body.append(s);
